@@ -333,11 +333,14 @@ class RequestNotifier(base_cog.BaseCog):
 
     def populate_task_queue(self):
         """Populate the initial task queue."""
+        if not self.tracks:
+            raise RuntimeError("No tracks found to monitor!")
         tracks = self.tracks.copy()
         random.shuffle(tracks)
         # Spread the initial requests over 5 minutes
-        for track, offset in zip(tracks, range(0, 5 * 60, int(5 * 60 / len(tracks)))):
-            task_time = int(time.time()) + offset
+        now = int(time.time())
+        for idx, track in enumerate(tracks):
+            task_time = now + int(idx * 5 * 60 / len(tracks))
             self.queue.put_nowait((task_time, TaskType.TASK_QUERY_DISCORD, track, None))
             self.queue.put_nowait((task_time + 1, TaskType.TASK_QUERY_EXERCISM, track, None))
 
