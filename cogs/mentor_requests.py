@@ -154,10 +154,19 @@ class RequestNotifier(base_cog.BaseCog):
 
             except Exception as e:  # pylint: disable=broad-exception-caught
                 PROM_ERRORS.labels(type(e).__name__).inc()
-                # Clear headers before logging.
-                if hasattr(getattr(e, "request_info", None), "headers"):
-                    e.request_info.headers.clear()
-                logger.error("Unhandled exception in task manager loop: %r.", e)
+                # Log request errors without HTTP headers (request_info.headers is read-only).
+                request_info = getattr(e, "request_info", None)
+                if request_info is not None:
+                    logger.error(
+                        "Unhandled exception in task manager loop: %s (status=%s, %s %s, %s).",
+                        type(e).__name__,
+                        getattr(e, "status", None),
+                        request_info.method,
+                        request_info.url,
+                        getattr(e, "message", ""),
+                    )
+                else:
+                    logger.error("Unhandled exception in task manager loop: %r.", e)
 
     @task_manager.before_loop
     async def before_task_manager(self):
