@@ -100,6 +100,10 @@ class RequestNotifier(base_cog.BaseCog):
 
         self.task_manager.start()  # pylint: disable=E1101
 
+    async def cog_unload(self) -> None:
+        """Cancel background tasks when the cog is unloaded."""
+        self.task_manager.cancel()  # pylint: disable=E1101
+
     async def get_thread(self, track: str) -> discord.Thread:
         """Return the request thread for a specific track."""
         thread = self.threads.get(track)
