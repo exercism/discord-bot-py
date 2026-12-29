@@ -52,23 +52,28 @@ class SpamDetector(base_cog.BaseCog):
         self.messages: DD[int, DD[int, list[discord.Message]]] = DD(lambda: DD(list))
         self.mod_channel: discord.TextChannel | None = None
 
+    async def _fetch_mod_channel(self) -> discord.TextChannel:
+        """Fetch and validate the mod channel."""
+        channel = self.bot.get_channel(self.mod_channel_id)
+        if channel is None:
+            channel = await self.bot.fetch_channel(self.mod_channel_id)
+        if not isinstance(channel, discord.TextChannel):
+            raise RuntimeError(f"{channel} is not a TextChannel.")
+        return channel
+
     @tenacity.retry(
         stop=tenacity.stop_after_attempt(4),
         wait=tenacity.wait_random_exponential(max=30),
+        reraise=True,
     )
-    def _load_data(self) -> None:
+    async def _load_data(self) -> None:
         """Load data with retries."""
-        channel = self.bot.get_channel(self.mod_channel_id)
-        assert isinstance(channel, discord.TextChannel), f"{channel} is not a TextChannel."
-        self.mod_channel = channel
-
-        guild = self.bot.get_guild(self.exercism_guild_id)
-        assert guild is not None, "Could not find the guild."
+        self.mod_channel = await self._fetch_mod_channel()
 
     @commands.Cog.listener()
     async def on_ready(self) -> None:
         """Fetch data when ready."""
-        self._load_data()
+        await self._load_data()
 
     def message_match(self, one: discord.Message, two: discord.Message) -> bool:
         """Return if two messages match."""
@@ -80,7 +85,12 @@ class SpamDetector(base_cog.BaseCog):
             return
         msg = f"Banning {message.author.name} for spam "
         msg += f"in {message.channel.name}. Same message multiple times in short period.\n"
-        assert isinstance(self.mod_channel, discord.TextChannel)
+        if self.mod_channel is None:
+            try:
+                self.mod_channel = await self._fetch_mod_channel()
+            except (discord.DiscordException, RuntimeError):
+                logger.exception("Mod channel unavailable; skipping spam alert.")
+                return
         post = await self.mod_channel.send(msg)
         if message.content:
             thread = await post.create_thread(name="Banned post", auto_archive_duration=1440)
@@ -147,9 +157,6 @@ class SpamDetector(base_cog.BaseCog):
     @commands.Cog.listener()
     async def on_message(self, message: discord.Message) -> None:
         """Detect repeated messages."""
-        if self.mod_channel is None:
-            return
-
         channel = message.channel
         if not isinstance(message.author, discord.Member):
             return
