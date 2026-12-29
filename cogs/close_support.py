@@ -32,6 +32,10 @@ class CloseSupportThread(base_cog.BaseCog):
 
         self.task_close_old_support.start()  # pylint: disable=E1101
 
+    async def cog_unload(self) -> None:
+        """Cancel background tasks when the cog is unloaded."""
+        self.task_close_old_support.cancel()  # pylint: disable=E1101
+
     @commands.Cog.listener()
     async def on_thread_update(self, before, after) -> None:
         """On thread archive, lock a thread."""
