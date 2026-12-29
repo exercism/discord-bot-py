@@ -114,6 +114,22 @@ class RequestNotifier(base_cog.BaseCog):
         self.threads[track] = got
         return got
 
+    def _log_task_error(self, exc: Exception) -> None:
+        """Log a task error without exposing HTTP headers."""
+        # Avoid mutating request_info.headers, which is read-only in aiohttp.
+        request_info = getattr(exc, "request_info", None)
+        if request_info is not None:
+            logger.error(
+                "Unhandled exception in task manager loop: %s (status=%s, %s %s, %s).",
+                type(exc).__name__,
+                getattr(exc, "status", None),
+                request_info.method,
+                request_info.url,
+                getattr(exc, "message", ""),
+            )
+        else:
+            logger.error("Unhandled exception in task manager loop: %r.", exc)
+
     @tasks.loop(seconds=5)
     async def task_manager(self):
         """Task loop."""
@@ -155,10 +171,7 @@ class RequestNotifier(base_cog.BaseCog):
 
             except Exception as e:  # pylint: disable=broad-exception-caught
                 PROM_ERRORS.labels(type(e).__name__).inc()
-                # Clear headers before logging.
-                if hasattr(getattr(e, "request_info", None), "headers"):
-                    e.request_info.headers.clear()
-                logger.error("Unhandled exception in task manager loop: %r.", e)
+                self._log_task_error(e)
 
     @task_manager.before_loop
     async def before_task_manager(self):
