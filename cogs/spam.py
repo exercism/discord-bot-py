@@ -161,7 +161,10 @@ class SpamDetector(base_cog.BaseCog):
             return
         if message.author.bot:
             return
-        if channel is None or not isinstance(channel, (discord.TextChannel, discord.Thread)):
+        if channel is None or not isinstance(
+            channel,
+            (discord.TextChannel, discord.Thread, discord.VoiceChannel, discord.StageChannel),
+        ):
             return
 
         # Check if the message triggers the filter.
