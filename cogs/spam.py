@@ -1,7 +1,6 @@
 """Discord Cog to detect spam."""
 
 import collections
-import datetime
 import logging
 import time
 
@@ -174,15 +173,11 @@ class SpamDetector(base_cog.BaseCog):
                 channel.name,
                 message.content,
             )
+            # Ban and delete recent guild messages, clear cached messages, and alert mods.
+            await message.author.ban(reason="Spam", delete_message_seconds=60 * 60)
+            logging.info("Banned user %s", message.author.name)
             for messages in self.messages.values():
                 if message.author.id and message.author.id in messages:
                     del messages[message.author.id]
-            # Ban, send a mod channel message, and clean up anything that may have slipped through.
-            await message.author.ban(reason="Spam")
-            logging.info("Banned user %s", message.author.name)
-            after = datetime.datetime.now() - datetime.timedelta(seconds=5 * 60)
-            async for m in message.author.history(limit=10, after=after):
-                await m.delete()
-            logging.info("Removed any messages from spammer %s", message.author.name)
             await self.send_alert(message)
             logging.info("Sent a mod message about %s", message.author.name)
