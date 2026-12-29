@@ -101,7 +101,7 @@ class SpamDetector(base_cog.BaseCog):
             )
 
     def count_matching_messages(self, message: discord.Message, since: int) -> int:
-        """Return how many prior messages match since N timestamp."""
+        """Return how many messages (including the current one) match since N timestamp."""
         return sum(
             1
             for ts, messages in self.messages.items()
@@ -140,7 +140,7 @@ class SpamDetector(base_cog.BaseCog):
 
         # Check if the message triggers the filter.
         return any(
-            self.count_matching_messages(message, now - duration) > count
+            self.count_matching_messages(message, now - duration) >= count
             for count, duration in TRIGGER_COUNT_DURATIONS
         )
 
