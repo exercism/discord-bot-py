@@ -14,6 +14,12 @@ from cogs import base_cog
 logger = logging.getLogger(__name__)
 
 TITLE = "Spam Detector"
+MONITORED_CHANNELS = (
+    discord.TextChannel,
+    discord.Thread,
+    discord.VoiceChannel,
+    discord.StageChannel,
+)
 # Message count and window (seconds)
 TRIGGER_COUNT_DURATIONS = [(5, 40), (3, 20), (2, 10)]
 MAX_DURATION = max(i[1] for i in TRIGGER_COUNT_DURATIONS)
@@ -80,7 +86,7 @@ class SpamDetector(base_cog.BaseCog):
 
     async def send_alert(self, message: discord.Message) -> None:
         """Send an alert about spam."""
-        if not isinstance(message.channel, discord.TextChannel):
+        if not isinstance(message.channel, MONITORED_CHANNELS):
             return
         msg = f"Banning {message.author.name} for spam "
         msg += f"in {message.channel.name}. Same message multiple times in short period.\n"
@@ -161,7 +167,7 @@ class SpamDetector(base_cog.BaseCog):
             return
         if message.author.bot:
             return
-        if channel is None or not isinstance(channel, (discord.TextChannel, discord.Thread)):
+        if channel is None or not isinstance(channel, MONITORED_CHANNELS):
             return
 
         # Check if the message triggers the filter.
