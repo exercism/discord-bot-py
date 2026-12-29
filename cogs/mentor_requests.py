@@ -109,7 +109,8 @@ class RequestNotifier(base_cog.BaseCog):
         # Refresh the thread object. This is helpful to update the is_archived bit.
         async with asyncio.timeout(10):
             got = await self.bot.fetch_channel(thread.id)
-        assert isinstance(got, discord.Thread), f"Expected a Thread. {got=}"
+        if not isinstance(got, discord.Thread):
+            raise RuntimeError(f"Expected a Thread. {got=}")
         self.threads[track] = got
         return got
 
@@ -164,7 +165,16 @@ class RequestNotifier(base_cog.BaseCog):
         """Before starting the task manager, wait for ready and load Discord messages."""
         logger.debug("Start before_task_manager()")
         await self.bot.wait_until_ready()
-        await self.load_data()
+        delay = 5
+        while True:
+            try:
+                await self.load_data()
+                break
+            except Exception as e:  # pylint: disable=broad-exception-caught
+                PROM_ERRORS.labels(type(e).__name__).inc()
+                logger.error("Failed to load initial data, retrying in %ds: %r", delay, e)
+                await asyncio.sleep(delay)
+                delay = min(delay * 2, 60)
         self.populate_task_queue()
         logger.debug("End before_task_manager()")
 
@@ -330,14 +340,22 @@ class RequestNotifier(base_cog.BaseCog):
     async def load_data(self) -> None:
         """Load Exercism data."""
         channel = self.bot.get_channel(self.channel_id)
-        assert isinstance(channel, discord.TextChannel), f"{channel} is not a TextChannel."
+        if channel is None:
+            channel = await self.bot.fetch_channel(self.channel_id)
+        if not isinstance(channel, discord.TextChannel):
+            raise RuntimeError(f"{channel} is not a TextChannel.")
 
-        self.threads = {}
+        threads: dict[str, discord.Thread] = {}
         async for message in channel.history(limit=None):
             if not message.thread:
                 continue
-            thread = await message.fetch_thread()
-            self.threads[thread.name.lower()] = thread
+            try:
+                thread = await message.fetch_thread()
+            except discord.errors.NotFound:
+                logger.warning("Thread for message %s not found; skipping.", message.id)
+                continue
+            threads[thread.name.lower()] = thread
+        self.threads = threads
 
         for track in self.tracks:
             if track in self.threads:
