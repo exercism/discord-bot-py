@@ -85,6 +85,12 @@ class CloseSupportThread(base_cog.BaseCog):
             return
 
         thread = self.bot.get_channel(payload.channel_id)
+        if thread is None:
+            try:
+                thread = await self.bot.fetch_channel(payload.channel_id)
+            except (discord.NotFound, discord.Forbidden, discord.HTTPException) as err:
+                logger.warning("Failed to fetch channel %d: %s", payload.channel_id, err)
+                return
         if not (
             isinstance(thread, discord.Thread)
             and isinstance(thread.parent, discord.ForumChannel)
