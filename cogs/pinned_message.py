@@ -63,7 +63,11 @@ class PinnedMessage(base_cog.BaseCog):
     async def bump_message(self, channel: discord.TextChannel) -> None:
         """Bump a pinned message in a channel."""
         if last := self.last_message.get(channel.id):
-            await last.delete()
+            try:
+                await last.delete()
+            except discord.errors.NotFound:
+                logger.debug("Prior pinned message in %s was already deleted.", channel.name)
+            self.last_message.pop(channel.id, None)
 
         msg = await channel.send(self.messages[channel.id], silent=True)
         if self.mongo is not None:
