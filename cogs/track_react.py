@@ -97,7 +97,7 @@ class TrackReact(base_cog.BaseCog):
         if isinstance(message.channel, discord.TextChannel):
             channel_name = message.channel.name
         elif isinstance(message.channel, discord.Thread) and isinstance(
-            message.channel.parent, discord.TextChannel
+            message.channel.parent, (discord.TextChannel, discord.ForumChannel)
         ):
             channel_name = message.channel.parent.name
         else:
