@@ -241,7 +241,7 @@ def main(
     if not has_setting("DISCORD_TOKEN"):
         raise RuntimeError("Missing DISCORD_TOKEN")
 
-    if find_setting("PROMETHEUS_PORT"):
+    if has_setting("PROMETHEUS_PORT") and find_setting("PROMETHEUS_PORT"):
         prometheus_client.start_http_server(int(find_setting("PROMETHEUS_PORT")))
 
     # Start the bot.
