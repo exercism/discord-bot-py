@@ -126,9 +126,18 @@ class TrackReact(base_cog.BaseCog):
         logger.debug("Adding track reactions.", extra=extra)
 
         for reaction in reactions:
+            try:
+                await message.add_reaction(reaction)
+            except discord.HTTPException as err:
+                logger.warning(
+                    "Failed to add reaction %s to message %d: %s",
+                    reaction.name,
+                    message.id,
+                    err,
+                )
+                continue
             self.usage_stats[reaction.name] += 1
             PROM_REACT_COUNTER.labels(reaction.name).inc()
-            await message.add_reaction(reaction)
             await asyncio.sleep(0.1)
 
     @commands.Cog.listener()
