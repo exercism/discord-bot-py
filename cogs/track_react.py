@@ -83,10 +83,11 @@ class TrackReact(base_cog.BaseCog):
         for line in message.splitlines():
             if line.startswith("```"):
                 if not in_block:
-                    parts = line.split()
-                    if len(parts) == 1:
-                        lines.append(parts[0].title())
+                    lang = line.removeprefix("```").strip()
+                    if lang and len(lang.split()) == 1:
+                        lines.append(lang.title())
                 in_block = not in_block
+                continue
             if not in_block:
                 lines.append(line)
         return "\n".join(lines)
