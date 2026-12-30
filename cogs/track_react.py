@@ -105,6 +105,7 @@ class TrackReact(base_cog.BaseCog):
         logger.debug("Adding reacts to message in channel %s", channel_name)
         if channel_name in self.no_react_channels:
             logger.debug("Not reacting to message in %s", channel_name)
+            return
         if not message.channel.permissions_for(message.guild.me).add_reactions:
             logger.warning(
                 "Missing add_reactions permission for %s in %s.",
