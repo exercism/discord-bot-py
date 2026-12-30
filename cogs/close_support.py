@@ -124,8 +124,12 @@ class CloseSupportThread(base_cog.BaseCog):
                 oldest = min(last.created_at, oldest) if oldest else last.created_at  # type: ignore
                 if last.created_at > cutoff:
                     continue
+                try:
+                    await thread.edit(locked=True, archived=True)
+                except discord.HTTPException as err:
+                    logger.warning("Failed to lock thread %d: %s", thread.id, err)
+                    continue
                 count += 1
-                await thread.edit(locked=True, archived=True)
                 PROM_CLOSED.inc()
                 logger.debug("Locking thread: %s", last.content)
                 await asyncio.sleep(1)
