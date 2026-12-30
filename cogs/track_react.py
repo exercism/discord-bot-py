@@ -30,7 +30,6 @@ class TrackReact(base_cog.BaseCog):
     ) -> None:
         super().__init__(**kwargs)
         self.reacts: dict[re.Pattern, discord.Emoji] = {}
-        self.messages: dict[int, discord.Message] = {}
         self.aliases = aliases
         self.case_sensitive = case_sensitive
         self.no_react_channels = [c.removeprefix("#") for c in no_react_channels]
@@ -130,18 +129,6 @@ class TrackReact(base_cog.BaseCog):
             PROM_REACT_COUNTER.labels(reaction.name).inc()
             await message.add_reaction(reaction)
             await asyncio.sleep(0.1)
-
-    @commands.Cog.listener()
-    async def on_thread_create(self, thread: discord.Thread) -> None:
-        """Add Emoji reactions on a new thread."""
-        await asyncio.sleep(0.5)
-
-        if thread.id not in self.messages:
-            logger.debug("Could not find message for thread %d", thread.id)
-            return
-        message = self.messages.pop(thread.id)
-        if isinstance(message.channel, discord.Thread):
-            await self.add_reacts(message, message.channel.name)
 
     @commands.Cog.listener()
     async def on_message(self, message: discord.Message) -> None:
