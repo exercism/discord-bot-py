@@ -87,16 +87,15 @@ class RequestNotifier(base_cog.BaseCog):
             tuple[int, TaskType, str, str | None]
         ] = asyncio.PriorityQueue()
 
-        if not tracks:
-            tracks = exercism.Exercism().all_tracks()
-        self.tracks = sorted(tracks)
+        self.tracks: list[str] = sorted(tracks) if tracks else []
         logger.debug("Tracks: %s", self.tracks)
 
         # Default to 10 minute polling.
-        self.request_interval = {track: 600 for track in self.tracks}
-        self.request_timestamps: dict[str, list[int]] = {track: [] for track in self.tracks}
-        self.request_sum_delay: dict[str, int] = {track: 0 for track in self.tracks}
-        self.request_counts: dict[str, int] = {track: 0 for track in self.tracks}
+        self.request_interval: dict[str, int] = {}
+        self.request_timestamps: dict[str, list[int]] = {}
+        self.request_sum_delay: dict[str, int] = {}
+        self.request_counts: dict[str, int] = {}
+        self._init_track_state()
 
         self.task_manager.start()  # pylint: disable=E1101
 
@@ -357,8 +356,21 @@ class RequestNotifier(base_cog.BaseCog):
         async with asyncio.timeout(10):
             await message.delete()
 
+    def _init_track_state(self) -> None:
+        """Initialize per-track polling state."""
+        self.request_interval = {track: 600 for track in self.tracks}
+        self.request_timestamps = {track: [] for track in self.tracks}
+        self.request_sum_delay = {track: 0 for track in self.tracks}
+        self.request_counts = {track: 0 for track in self.tracks}
+
     async def load_data(self) -> None:
         """Load Exercism data."""
+        if not self.tracks:
+            fetched_tracks = await asyncio.to_thread(lambda: exercism.Exercism().all_tracks())
+            self.tracks = sorted(fetched_tracks)
+            logger.debug("Tracks: %s", self.tracks)
+            self._init_track_state()
+
         channel = self.bot.get_channel(self.channel_id)
         if channel is None:
             channel = await self.bot.fetch_channel(self.channel_id)
